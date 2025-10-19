@@ -261,15 +261,15 @@ class EduSpaceApp {
         this.showDashboard();
     }
 
-    handleRegister(e) {
+    async handleRegister(e) {
         e.preventDefault();
         console.log('[EduSpace] Register attempt');
-        
-        const name = document.getElementById('register-name').value;
-        const email = document.getElementById('register-email').value;
+
+        const name = document.getElementById('register-name').value.trim();
+        const email = document.getElementById('register-email').value.trim();
         const password = document.getElementById('register-password').value;
         const confirmPassword = document.getElementById('register-confirm-password').value;
-        
+
         const selectedSubjects = [];
         const subjectCheckboxes = document.querySelectorAll('input[name="subjects"]:checked');
         subjectCheckboxes.forEach(checkbox => {
@@ -286,16 +286,51 @@ class EduSpaceApp {
             return;
         }
 
-        const newUser = {
-            id: Date.now().toString(),
-            name: name,
-            email: email,
-            role: 'teacher',
-            subjects: selectedSubjects
-        };
+        const submitBtn = document.getElementById('register-submit');
+        if (submitBtn) submitBtn.disabled = true;
 
-        this.currentUser = newUser;
-        this.showDashboard();
+        try {
+            const res = await fetch('php/registro.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    name: name,
+                    email: email,
+                    password: password,
+                    subjects: selectedSubjects,
+                }),
+            });
+
+            const data = await res.json().catch(() => ({ success: false, message: 'Respuesta inválida del servidor' }));
+
+            if (!data || data.success !== true) {
+                const msg = (data && data.message) ? data.message : 'No se pudo completar el registro';
+                alert(msg);
+                return;
+            }
+
+            if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+                alert('Registro completado con advertencias:\n' + data.warnings.join('\n'));
+            }
+
+            const newUser = {
+                id: String(data.userId || Date.now()),
+                name: name,
+                email: email,
+                role: 'teacher',
+                subjects: selectedSubjects,
+            };
+
+            this.currentUser = newUser;
+            this.showDashboard();
+        } catch (err) {
+            console.error('[EduSpace] Register error', err);
+            alert('Error de red o del servidor. Intenta nuevamente.');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
     }
 
     showDashboard() {
